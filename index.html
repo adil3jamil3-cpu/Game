@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Defender of the States - Superhero Simulator</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Roboto+Condensed:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: #0a0a0a;
+            font-family: 'Roboto Condensed', sans-serif;
+            user-select: none;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #mapCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+        }
+        
+        .ui-layer {
+            position: absolute;
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+        }
+        
+        .hud-panel {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid;
+            border-radius: 10px;
+            padding: 15px;
+            pointer-events: auto;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        
+        .power-bar {
+            top: 20px;
+            left: 20px;
+            border-color: #00d4ff;
+            min-width: 250px;
+        }
+        
+        .city-stats {
+            top: 20px;
+            right: 20px;
+            border-color: #ff4444;
+            text-align: right;
+        }
+        
+        .abilities-panel {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-color: #ffd700;
+            display: flex;
+            gap: 15px;
+        }
+        
+        .ability-btn {
+            width: 70px;
+            height: 70px;
+            border: 3px solid #444;
+            border-radius: 10px;
+            background: rgba(20, 20, 20, 0.9);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .ability-btn.active {
+            border-color: #00d4ff;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+            transform: scale(1.1);
+        }
+        
+        .ability-btn.cooldown {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .ability-btn.cooldown::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: var(--cooldown-height, 100%);
+            background: rgba(0, 0, 0, 0.7);
+            transition: height 0.1s linear;
+        }
+        
+        .ability-icon {
+            font-size: 28px;
+            margin-bottom: 4px;
+        }
+        
+        .ability-key {
+            font-size: 12px;
+            color: #888;
+            font-weight: bold;
+        }
+        
+        h1, h2, h3 {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 1px;
+        }
+        
+        .power-title {
+            color: #00d4ff;
+            font-size: 24px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        .stat-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 5px 0;
+            font-size: 16px;
+        }
+        
+        .stat-icon {
+            font-size: 20px;
+        }
+        
+        .health-bar {
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+            border: 2px solid #00d4ff;
+        }
+        
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #0099cc);
+            transition: width 0.3s;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        .energy-bar {
+            width: 200px;
+            height: 10px;
+            background: #333;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 5px;
+            border: 1px solid #ffd700;
+        }
+        
+        .energy-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ffd700, #ffaa00);
+            transition: width 0.1s;
+        }
+        
+        .minimap {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #00d4ff;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        #minimapCanvas {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .notification {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            border: 3px solid #ff4444;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(255, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(255, 68, 68, 0.8); }
+        }
+        
+        .notification h2 {
+            color: #ff4444;
+            font-size: 36px;
+            margin-bottom: 15px;
+        }
+        
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #0a0a0a 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        
+        .hero-title {
+            font-size: 72px;
+            color: #00d4ff;
+            text-shadow: 0 0 30px rgba(0, 212, 255, 0.8);
+            margin-bottom: 20px;
+            animation: heroGlow 3s ease-in-out infinite;
+        }
+        
+        @keyframes heroGlow {
+            0%, 100% { text-shadow: 0 0 30px rgba(0, 212, 255, 0.8); }
+            50% { text-shadow: 0 0 50px rgba(0, 212, 255, 1), 0 0 70px rgba(255, 215, 0, 0.5); }
+        }
+        
+        .hero-subtitle {
+            font-size: 24px;
+            color: #888;
+            margin-bottom: 40px;
+            max-width: 600px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        
+        .start-btn {
+            padding: 20px 60px;
+            font-size: 28px;
+            font-family: 'Bangers', cursive;
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.5);
+        }
+        
+        .start-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 50px rgba(0, 212, 255, 0.8);
+        }
+        
+        .city-info {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #00d4ff;
+            border-radius: 10px;
+            padding: 15px;
+            display: none;
+            pointer-events: none;
+            z-index: 100;
+            max-width: 250px;
+        }
+        
+        .city-info h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+        
+        .city-info p {
+            color: #ccc;
+            font-size: 14px;
+            margin: 5px 0;
+        }
+        
+        .damage-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent 30%, rgba(255, 0, 0, 0.3) 100%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .combo-display {
+            position: absolute;
+            top: 150px;
+            left: 20px;
+            font-family: 'Bangers', cursive;
+            font-size: 48px;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.3s;
+        }
+        
+        .combo-display.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+        
+        .floating-text {
+            position: absolute;
+            font-family: 'Bangers', cursive;
+            font-size: 24px;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+        }
+        
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #444;
+            border-radius: 10px;
+            padding: 15px;
+            color: #888;
+            font-size: 14px;
+            max-width: 300px;
+        }
+        
+        .instructions h4 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+        }
+        
+        .instructions p {
+            margin: 5px 0;
+        }
+        
+        .threat-indicator {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 3px solid #ff4444;
+            border-radius: 50%;
+            animation: threatPulse 1s infinite;
+            display: none;
+            pointer-events: none;
+        }
+        
+        @keyframes threatPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="mapCanvas"></canvas>
+        
+        <div class="start-screen" id="startScreen">
+            <h1 class="hero-title">DEFENDER OF THE STATES</h1>
+            <p class="hero-subtitle">
+                Monsters have invaded America! Cities are under attack!<br>
+                Use your superpowers to save civilians and defeat the kaiju threat.<br>
+                The nation is counting on you, hero!
+            </p>
+            <button class="start-btn" onclick="startGame()">SAVE AMERICA</button>
+        </div>
+        
+        <div class="ui-layer" id="gameUI" style="display: none;">
+            <div class="hud-panel power-bar">
+                <h2 class="power-title">SUPER HERO</h2>
+                <div class="stat-row">
+                    <span class="stat-icon">❤️</span>
+                    <span>Health</span>
+                </div>
+                <div class="health-bar">
+                    <div class="health-fill" id="healthFill" style="width: 100%"></div>
+                </div>
+                <div class="stat-row" style="margin-top: 10px;">
+                    <span class="stat-icon">⚡</span>
+                    <span>Energy</span>
+                </div>
+                <div class="energy-bar">
+                    <div class="energy-fill" id="energyFill" style="width: 100%"></div>
+                </div>
+                <div style="margin-top: 15px; color: #888; font-size: 14px;">
+                    Level: <span id="heroLevel" style="color: #00d4ff; font-weight: bold;">1</span> | 
+                    XP: <span id="heroXP" style="color: #ffd700;">0</span>
+                </div>
+            </div>
+            
+            <div class="hud-panel city-stats">
+                <h2 style="color: #ff4444; font-size: 24px; margin-bottom: 10px;">THREAT LEVEL</h2>
+                <div class="stat-row" style="justify-content: flex-end;">
+                    <span>Monsters Active:</span>
+                    <span class="stat-icon" id="monsterCount">0</span>
+                </div>
+                <div class="stat-row" style="justify-content: flex-end;">
+                    <span>Civilians Saved:</span>
+                    <span class="stat-icon" id="savedCount" style="color: #00ff00;">0</span>
+                </div>
+                <div class="stat-row" style="justify-content: flex-end;">
+                    <span>Cities Destroyed:</span>
+                    <span class="stat-icon" id="destroyedCount" style="color: #ff4444;">0</span>
+                </div>
+                <div class="stat-row" style="justify-content: flex-end; margin-top: 10px;">
+                    <span style="color: #ffd700; font-size: 20px;">Score: <span id="score">0</span></span>
+                </div>
+            </div>
+            
+            <div class="hud-panel abilities-panel">
+                <div class="ability-btn active" data-ability="laser" onclick="selectAbility('laser')">
+                    <div class="ability-icon">👁️</div>
+                    <div class="ability-key">1</div>
+                </div>
+                <div class="ability-btn" data-ability="punch" onclick="selectAbility('punch')">
+                    <div class="ability-icon">👊</div>
+                    <div class="ability-key">2</div>
+                </div>
+                <div class="ability-btn" data-ability="speed" onclick="selectAbility('speed')">
+                    <div class="ability-icon">⚡</div>
+                    <div class="ability-key">3</div>
+                </div>
+                <div class="ability-btn" data-ability="shield" onclick="selectAbility('shield')">
+                    <div class="ability-icon">🛡️</div>
+                    <div class="ability-key">4</div>
+                </div>
+                <div class="ability-btn" data-ability="heal" onclick="selectAbility('heal')">
+                    <div class="ability-icon">💚</div>
+                    <div class="ability-key">5</div>
+                </div>
+                <div class="ability-btn" data-ability="nuke" onclick="selectAbility('nuke')">
+                    <div class="ability-icon">☢️</div>
+                    <div class="ability-key">SPACE</div>
+                </div>
+            </div>
+            
+            <div class="minimap">
+                <canvas id="minimapCanvas"></canvas>
+            </div>
+            
+            <div class="combo-display" id="comboDisplay">
+                COMBO x<span id="comboCount">0</span>!
+            </div>
+            
+            <div class="instructions">
+                <h4>HOW TO PLAY</h4>
+                <p>🖱️ Click to use selected power</p>
+                <p>⌨️ 1-5 to switch abilities</p>
+                <p>🚀 SPACE for ULTIMATE attack</p>
+                <p>👥 Save civilians (green dots)</p>
+                <p>👾 Destroy monsters (red)</p>
+                <p>🏙️ Protect cities (blue squares)</p>
+            </div>
+            
+            <div class="damage-overlay" id="damageOverlay"></div>
+        </div>
+        
+        <div class="notification" id="notification">
+            <h2 id="notifTitle">CITY UNDER ATTACK!</h2>
+            <p id="notifText">A monster has been spotted!</p>
+        </div>
+        
+        <div class="city-info" id="cityInfo">
+            <h3 id="cityName">City Name</h3>
+            <p>Population: <span id="cityPop">0</span></p>
+            <p>Status: <span id="cityStatus">Safe</span></p>
+            <p>Threat: <span id="cityThreat">None</span></p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimapCanvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        
+        let gameRunning = false;
+        let lastTime = 0;
+        let camera = { x: 0, y: 0, zoom: 1 };
+        
+        // Game state
+        const game = {
+            hero: {
+                x: 0,
+                y: 0,
+                health: 100,
+                maxHealth: 100,
+                energy: 100,
+                maxEnergy: 100,
+                level: 1,
+                xp: 0,
+                speed: 5,
+                selectedAbility: 'laser',
+                combo: 0,
+                comboTimer: 0,
+                shieldActive: false,
+                speedBoost: false
+            },
+            cities: [],
+            monsters: [],
+            civilians: [],
+            particles: [],
+            projectiles: [],
+            camera: { x: 0, y: 0, targetX: 0, targetY: 0 },
+            score: 0,
+            saved: 0,
+            destroyed: 0,
+            wave: 1,
+            mapBounds: { width: 4000, height: 3000 }
+        };
+        
+        // US City data with approximate coordinates (scaled to game world)
+        const cityData = [
+            { name: "New York", x: 0.85, y: 0.35, pop: 8400000, realX: 3400, realY: 1050 },
+            { name: "Los Angeles", x: 0.15, y: 0.65, pop: 3900000, realX: 600, realY: 1950 },
+            { name: "Chicago", x: 0.6, y: 0.4, pop: 2700000, realX: 2400, realY: 1200 },
+            { name: "Houston", x: 0.5, y: 0.75, pop: 2300000, realX: 2000, realY: 2250 },
+            { name: "Phoenix", x: 0.25, y: 0.65, pop: 1700000, realX: 1000, realY: 1950 },
+            { name: "Philadelphia", x: 0.82, y: 0.38, pop: 1600000, realX: 3280, realY: 1140 },
+            { name: "San Antonio", x: 0.48, y: 0.78, pop: 1500000, realX: 1920, realY: 2340 },
+            { name: "San Diego", x: 0.18, y: 0.68, pop: 1400000, realX: 720, realY: 2040 },
+            { name: "Dallas", x: 0.52, y: 0.7, pop: 1300000, realX: 2080, realY: 2100 },
+            { name: "San Jose", x: 0.12, y: 0.45, pop: 1000000, realX: 480, realY: 1350 },
+            { name: "Austin", x: 0.5, y: 0.72, pop: 950000, realX: 2000, realY: 2160 },
+            { name: "Jacksonville", x: 0.75, y: 0.75, pop: 900000, realX: 3000, realY: 2250 },
+            { name: "San Francisco", x: 0.1, y: 0.42, pop: 875000, realX: 400, realY: 1260 },
+            { name: "Columbus", x: 0.7, y: 0.42, pop: 890000, realX: 2800, realY: 1260 },
+            { name: "Charlotte", x: 0.78, y: 0.55, pop: 875000, realX: 3120, realY: 1650 },
+            { name: "Indianapolis", x: 0.65, y: 0.45, pop: 860000, realX: 2600, realY: 1350 },
+            { name: "Seattle", x: 0.15, y: 0.15, pop: 750000, realX: 600, realY: 450 },
+            { name: "Denver", x: 0.35, y: 0.5, pop: 715000, realX: 1400, realY: 1500 },
+            { name: "Washington DC", x: 0.8, y: 0.42, pop: 700000, realX: 3200, realY: 1260 },
+            { name: "Boston", x: 0.88, y: 0.25, pop: 675000, realX: 3520, realY: 750 },
+            { name: "Nashville", x: 0.68, y: 0.55, pop: 670000, realX: 2720, realY: 1650 },
+            { name: "Detroit", x: 0.68, y: 0.38, pop: 670000, realX: 2720, realY: 1140 },
+            { name: "Oklahoma City", x: 0.48, y: 0.6, pop: 650000, realX: 1920, realY: 1800 },
+            { name: "Portland", x: 0.15, y: 0.25, pop: 650000, realX: 600, realY: 750 },
+            { name: "Las Vegas", x: 0.22, y: 0.6, pop: 640000, realX: 880, realY: 1800 },
+            { name: "Memphis", x: 0.62, y: 0.6, pop: 630000, realX: 2480, realY: 1800 },
+            { name: "Louisville", x: 0.68, y: 0.48, pop: 620000, realX: 2720, realY: 1440 },
+            { name: "Baltimore", x: 0.8, y: 0.4, pop: 610000, realX: 3200, realY: 1200 },
+            { name: "Milwaukee", x: 0.62, y: 0.35, pop: 595000, realX: 2480, realY: 1050 },
+            { name: "Albuquerque", x: 0.3, y: 0.65, pop: 560000, realX: 1200, realY: 1950 },
+            { name: "Tucson", x: 0.28, y: 0.7, pop: 540000, realX: 1120, realY: 2100 },
+            { name: "Atlanta", x: 0.75, y: 0.65, pop: 500000, realX: 3000, realY: 1950 },
+            { name: "Miami", x: 0.8, y: 0.9, pop: 470000, realX: 3200, realY: 2700 }
+        ];
+        
+        // Monster types
+        const monsterTypes = [
+            { name: "Kaiju", health: 200, damage: 20, speed: 1, size: 60, color: '#8B0000', xp: 100 },
+            { name: "Mutant", health: 100, damage: 15, speed: 2, size: 40, color: '#FF4500', xp: 50 },
+            { name: "Alien", health: 80, damage: 25, speed: 3, size: 35, color: '#9400D3', xp: 75 },
+            { name: "Titan", health: 500, damage: 40, speed: 0.5, size: 100, color: '#2F4F4F', xp: 300 },
+            { name: "Swarm", health: 30, damage: 10, speed: 4, size: 25, color: '#FF1493', xp: 20 }
+        ];
+        
+        // Abilities
+        const abilities = {
+            laser: { damage: 25, cost: 5, cooldown: 0, range: 400, color: '#00d4ff' },
+            punch: { damage: 50, cost: 15, cooldown: 500, range: 100, color: '#FFD700' },
+            speed: { damage: 0, cost: 20, cooldown: 3000, duration: 3000, color: '#00FF00' },
+            shield: { damage: 0, cost: 30, cooldown: 5000, duration: 5000, color: '#4169E1' },
+            heal: { damage: -30, cost: 40, cooldown: 8000, color: '#00FF7F' },
+            nuke: { damage: 500, cost: 100, cooldown: 15000, range: 600, color: '#FF0000' }
+        };
+        
+        let abilityCooldowns = {};
+        
+        function init() {
+            resize();
+            window.addEventListener('resize', resize);
+            
+            // Initialize cities
+            cityData.forEach(city => {
+                game.cities.push({
+                    ...city,
+                    health: 100,
+                    maxHealth: 100,
+                    status: 'safe',
+                    threat: null,
+                    civilians: Math.floor(city.pop / 10000),
+                    maxCivilians: Math.floor(city.pop / 10000)
+                });
+            });
+            
+            // Spawn initial civilians
+            for (let i = 0; i < 200; i++) {
+                spawnCivilian();
+            }
+            
+            // Set hero position to center of US (Kansas area)
+            game.hero.x = 2000;
+            game.hero.y = 1500;
+            game.camera.x = 2000;
+            game.camera.y = 1500;
+            
+            // Start monster spawner
+            setInterval(spawnMonsterWave, 10000);
+            
+            // Start civilian spawner
+            setInterval(() => {
+                if (game.civilians.length < 300) spawnCivilian();
+            }, 2000);
+            
+            // Start civilian saver checker
+            setInterval(checkCivilianRescue, 1000);
+        }
+        
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            minimapCanvas.width = 200;
+            minimapCanvas.height = 150;
+        }
+        
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameUI').style.display = 'block';
+            gameRunning = true;
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function spawnCivilian() {
+            // Spawn near random city
+            const city = game.cities[Math.floor(Math.random() * game.cities.length)];
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * 300 + 50;
+            
+            game.civilians.push({
+                x: city.realX + Math.cos(angle) * dist,
+                y: city.realY + Math.sin(angle) * dist,
+                vx: (Math.random() - 0.5) * 2,
+                vy: (Math.random() - 0.5) * 2,
+                health: 100,
+                city: city.name,
+                fleeing: false,
+                panic: 0
+            });
+        }
+        
+        function spawnMonsterWave() {
+            const waveSize = Math.min(3 + Math.floor(game.wave / 2), 10);
+            
+            for (let i = 0; i < waveSize; i++) {
+                setTimeout(() => spawnMonster(), i * 1000);
+            }
+            
+            game.wave++;
+            showNotification(`WAVE ${game.wave - 1} INCOMING!`, `${waveSize} monsters approaching!`);
+        }
+        
+        function spawnMonster() {
+            // Spawn at edge of map
+            const edge = Math.floor(Math.random() * 4);
+            let x, y;
+            const margin = 200;
+            
+            switch(edge) {
+                case 0: x = Math.random() * game.mapBounds.width; y = -margin; break;
+                case 1: x = game.mapBounds.width + margin; y = Math.random() * game.mapBounds.height; break;
+                case 2: x = Math.random() * game.mapBounds.width; y = game.mapBounds.height + margin; break;
+                case 3: x = -margin; y = Math.random() * game.mapBounds.height; break;
+            }
+            
+            const type = monsterTypes[Math.floor(Math.random() * monsterTypes.length)];
+            const targetCity = game.cities[Math.floor(Math.random() * game.cities.length)];
+            
+            const monster = {
+                x, y,
+                ...type,
+                maxHealth: type.health,
+                target: targetCity,
+                attackCooldown: 0,
+                id: Math.random()
+            };
+            
+            game.monsters.push(monster);
+            
+            // Alert if targeting city with civilians
+            if (targetCity.civilians > 0) {
+                showNotification(`${type.name} ATTACK!`, `A ${type.name} is attacking ${targetCity.name}!`);
+            }
+        }
+        
+        function showNotification(title, text) {
+            const notif = document.getElementById('notification');
+            document.getElementById('notifTitle').textContent = title;
+            document.getElementById('notifText').textContent = text;
+            notif.style.display = 'block';
+            setTimeout(() => notif.style.display = 'none', 3000);
+        }
+        
+        function selectAbility(ability) {
+            game.hero.selectedAbility = ability;
+            document.querySelectorAll('.ability-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[data-ability="${ability}"]`).classList.add('active');
+        }
+        
+        function useAbility(targetX, targetY) {
+            const ability = abilities[game.hero.selectedAbility];
+            const now = Date.now();
+            
+            if (abilityCooldowns[game.hero.selectedAbility] > now) return;
+            if (game.hero.energy < ability.cost) {
+                showFloatingText('Not enough energy!', game.hero.x, game.hero.y - 50, '#ff4444');
+                return;
+            }
+            
+            game.hero.energy -= ability.cost;
+            abilityCooldowns[game.hero.selectedAbility] = now + ability.cooldown;
+            
+            // Apply cooldown visual
+            const btn = document.querySelector(`[data-ability="${game.hero.selectedAbility}"]`);
+            btn.classList.add('cooldown');
+            btn.style.setProperty('--cooldown-height', '100%');
+            
+            setTimeout(() => btn.classList.remove('cooldown'), ability.cooldown);
+            
+            // Execute ability
+            switch(game.hero.selectedAbility) {
+                case 'laser':
+                    fireLaser(targetX, targetY);
+                    break;
+                case 'punch':
+                    superPunch(targetX, targetY);
+                    break;
+                case 'speed':
+                    activateSpeed();
+                    break;
+                case 'shield':
+                    activateShield();
+                    break;
+                case 'heal':
+                    healHero();
+                    break;
+                case 'nuke':
+                    nukeArea(targetX, targetY);
+                    break;
+            }
+        }
+        
+        function fireLaser(targetX, targetY) {
+            const angle = Math.atan2(targetY - game.hero.y, targetX - game.hero.x);
+            const ability = abilities.laser;
+            
+            game.projectiles.push({
+                x: game.hero.x,
+                y: game.hero.y,
+                vx: Math.cos(angle) * 15,
+                vy: Math.sin(angle) * 15,
+                damage: ability.damage,
+                color: ability.color,
+                life: 60,
+                type: 'laser'
+            });
+            
+            // Create muzzle flash
+            for (let i = 0; i < 10; i++) {
+                game.particles.push({
+                    x: game.hero.x + Math.cos(angle) * 30,
+                    y: game.hero.y + Math.sin(angle) * 30,
+                    vx: (Math.random() - 0.5) * 5,
+                    vy: (Math.random() - 0.5) * 5,
+                    life: 20,
+                    color: ability.color,
+                    size: Math.random() * 5 + 2
+                });
+            }
+        }
+        
+        function superPunch(targetX, targetY) {
+            const dist = Math.hypot(targetX - game.hero.x, targetY - game.hero.y);
+            const angle = Math.atan2(targetY - game.hero.y, targetX - game.hero.x);
+            
+            // Dash to target
+            const dashDist = Math.min(dist, abilities.punch.range);
+            game.hero.x += Math.cos(angle) * dashDist;
+            game.hero.y += Math.sin(angle) * dashDist;
+            
+            // Damage enemies in path
+            game.monsters.forEach(monster => {
+                const d = Math.hypot(monster.x - game.hero.x, monster.y - game.hero.y);
+                if (d < 80) {
+                    damageMonster(monster, abilities.punch.damage);
+                    knockbackMonster(monster, angle, 100);
+                }
+            });
+            
+            // Shockwave effect
+            for (let i = 0; i < 20; i++) {
+                const a = (Math.PI * 2 / 20) * i;
+                game.particles.push({
+                    x: game.hero.x,
+                    y: game.hero.y,
+                    vx: Math.cos(a) * 8,
+                    vy: Math.sin(a) * 8,
+                    life: 30,
+                    color: '#FFD700',
+                    size: 8
+                });
+            }
+            
+            screenShake(10);
+        }
+        
+        function activateSpeed() {
+            game.hero.speedBoost = true;
+            game.hero.speed = 15;
+            showFloatingText('SUPER SPEED!', game.hero.x, game.hero.y - 80, '#00FF00');
+            
+            setTimeout(() => {
+                game.hero.speedBoost = false;
+                game.hero.speed = 5;
+            }, abilities.speed.duration);
+        }
+        
+        function activateShield() {
+            game.hero.shieldActive = true;
+            showFloatingText('SHIELD UP!', game.hero.x, game.hero.y - 80, '#4169E1');
+            
+            setTimeout(() => {
+                game.hero.shieldActive = false;
+            }, abilities.shield.duration);
+        }
+        
+        function healHero() {
+            game.hero.health = Math.min(game.hero.health + 30, game.hero.maxHealth);
+            showFloatingText('+30 HP', game.hero.x, game.hero.y - 80, '#00FF7F');
+            
+            for (let i = 0; i < 15; i++) {
+                game.particles.push({
+                    x: game.hero.x,
+                    y: game.hero.y,
+                    vx: (Math.random() - 0.5) * 3,
+                    vy: -Math.random() * 5 - 2,
+                    life: 40,
+                    color: '#00FF7F',
+                    size: 6
+                });
+            }
+        }
+        
+        function nukeArea(targetX, targetY) {
+            screenShake(20);
+            
+            // Massive explosion
+            for (let i = 0; i < 50; i++) {
+                const angle = (Math.PI * 2 / 50) * i;
+                const speed = Math.random() * 10 + 5;
+                game.particles.push({
+                    x: targetX,
+                    y: targetY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 60,
+                    color: Math.random() > 0.5 ? '#FF0000' : '#FF8C00',
+                    size: Math.random() * 15 + 5
+                });
+            }
+            
+            // Damage all monsters in radius
+            game.monsters.forEach(monster => {
+                const d = Math.hypot(monster.x - targetX, monster.y - targetY);
+                if (d < abilities.nuke.range) {
+                    const damage = abilities.nuke.damage * (1 - d / abilities.nuke.range);
+                    damageMonster(monster, damage);
+                }
+            });
+            
+            showNotification('NUCLEAR STRIKE!', 'Massive damage dealt to all nearby enemies!');
+        }
+        
+        function damageMonster(monster, damage) {
+            monster.health -= damage;
+            
+            // Hit effect
+            for (let i = 0; i < 5; i++) {
+                game.particles.push({
+                    x: monster.x,
+                    y: monster.y,
+                    vx: (Math.random() - 0.5) * 5,
+                    vy: (Math.random() - 0.5) * 5,
+                    life: 15,
+                    color: monster.color,
+                    size: 4
+                });
+            }
+            
+            if (monster.health <= 0) {
+                killMonster(monster);
+            } else {
+                showFloatingText(Math.floor(damage), monster.x, monster.y - monster.size, '#fff');
+            }
+        }
+        
+        function killMonster(monster) {
+            const index = game.monsters.indexOf(monster);
+            if (index > -1) {
+                game.monsters.splice(index, 1);
+                
+                // Death explosion
+                for (let i = 0; i < 20; i++) {
+                    game.particles.push({
+                        x: monster.x,
+                        y: monster.y,
+                        vx: (Math.random() - 0.5) * 8,
+                        vy: (Math.random() - 0.5) * 8,
+                        life: 40,
+                        color: monster.color,
+                        size: Math.random() * 8 + 4
+                    });
+                }
+                
+                // XP and score
+                game.hero.xp += monster.xp;
+                game.score += monster.xp * 10;
+                game.hero.combo++;
+                game.hero.comboTimer = 180; // 3 seconds at 60fps
+                
+                checkLevelUp();
+                updateUI();
+                
+                showFloatingText(`+${monster.xp} XP`, monster.x, monster.y - 50, '#ffd700');
+            }
+        }
+        
+        function knockbackMonster(monster, angle, force) {
+            monster.x += Math.cos(angle) * force;
+            monster.y += Math.sin(angle) * force;
+        }
+        
+        function checkLevelUp() {
+            const needed = game.hero.level * 200;
+            if (game.hero.xp >= needed) {
+                game.hero.level++;
+                game.hero.xp -= needed;
+                game.hero.maxHealth += 20;
+                game.hero.health = game.hero.maxHealth;
+                game.hero.maxEnergy += 10;
+                game.hero.energy = game.hero.maxEnergy;
+                
+                showNotification('LEVEL UP!', `You are now level ${game.hero.level}! Stats increased!`);
+            }
+        }
+        
+        function checkCivilianRescue() {
+            game.civilians.forEach((civ, index) => {
+                if (civ.fleeing) return;
+                
+                const d = Math.hypot(civ.x - game.hero.x, civ.y - game.hero.y);
+                if (d < 100) {
+                    // Rescue civilian
+                    civ.fleeing = true;
+                    game.saved++;
+                    game.score += 50;
+                    game.hero.xp += 10;
+                    
+                    showFloatingText('SAVED!', civ.x, civ.y - 20, '#00ff00');
+                    
+                    // Civilian runs to safety (towards nearest safe city)
+                    const nearestCity = game.cities.reduce((closest, city) => {
+                        const dist = Math.hypot(city.realX - civ.x, city.realY - civ.y);
+                        return dist < closest.dist ? { city, dist } : closest;
+                    }, { dist: Infinity }).city;
+                    
+                    const angle = Math.atan2(nearestCity.realY - civ.y, nearestCity.realX - civ.x);
+                    civ.vx = Math.cos(angle) * 8;
+                    civ.vy = Math.sin(angle) * 8;
+                    
+                    // Remove after reaching safety
+                    setTimeout(() => {
+                        const i = game.civilians.indexOf(civ);
+                        if (i > -1) game.civilians.splice(i, 1);
+                    }, 2000);
+                }
+            });
+        }
+        
+        function showFloatingText(text, x, y, color) {
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            el.textContent = text;
+            el.style.color = color;
+            el.style.left = '50%';
+            el.style.top = '50%';
+            
+            // Convert world to screen coordinates
+            const screenX = (x - game.camera.x) * camera.zoom + canvas.width / 2;
+            const screenY = (y - game.camera.y) * camera.zoom + canvas.height / 2;
+            
+            el.style.transform = `translate(${screenX}px, ${screenY}px)`;
+            el.style.position = 'fixed';
+            
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1000);
+        }
+        
+        function screenShake(intensity) {
+            const shakeX = (Math.random() - 0.5) * intensity;
+            const shakeY = (Math.random() - 0.5) * intensity;
+            game.camera.x += shakeX;
+            game.camera.y += shakeY;
+        }
+        
+        function update() {
+            // Regenerate energy
+            if (game.hero.energy < game.hero.maxEnergy) {
+                game.hero.energy += 0.2;
+            }
+            
+            // Update combo
+            if (game.hero.comboTimer > 0) {
+                game.hero.comboTimer--;
+                if (game.hero.comboTimer === 0) {
+                    if (game.hero.combo > 5) {
+                        showNotification('COMBO BREAK!', `x${game.hero.combo} combo ended!`);
+                    }
+                    game.hero.combo = 0;
+                }
+            }
+            
+            // Update combo display
+            const comboDisplay = document.getElementById('comboDisplay');
+            if (game.hero.combo > 1) {
+                comboDisplay.classList.add('show');
+                document.getElementById('comboCount').textContent = game.hero.combo;
+            } else {
+                comboDisplay.classList.remove('show');
+            }
+            
+            // Move hero towards mouse
+            const targetX = game.camera.targetX;
+            const targetY = game.camera.targetY;
+            const dx = targetX - game.hero.x;
+            const dy = targetY - game.hero.y;
+            const dist = Math.hypot(dx, dy);
+            
+            if (dist > 10) {
+                const moveSpeed = game.hero.speed * (game.hero.speedBoost ? 2 : 1);
+                game.hero.x += (dx / dist) * moveSpeed;
+                game.hero.y += (dy / dist) * moveSpeed;
+            }
+            
+            // Camera follow hero
+            game.camera.x += (game.hero.x - game.camera.x) * 0.1;
+            game.camera.y += (game.hero.y - game.camera.y) * 0.1;
+            
+            // Update monsters
+            game.monsters.forEach(monster => {
+                // Move towards target city or hero
+                let target = monster.target;
+                const distToHero = Math.hypot(monster.x - game.hero.x, monster.y - game.hero.y);
+                
+                if (distToHero < 300) {
+                    target = { realX: game.hero.x, realY: game.hero.y };
+                }
+                
+                const dx = target.realX - monster.x;
+                const dy = target.realY - monster.y;
+                const dist = Math.hypot(dx, dy);
+                
+                if (dist > 10) {
+                    monster.x += (dx / dist) * monster.speed;
+                    monster.y += (dy / dist) * monster.speed;
+                }
+                
+                // Attack city
+                if (dist < 50 && monster.target && monster.attackCooldown <= 0) {
+                    monster.target.health -= monster.damage;
+                    monster.attackCooldown = 60;
+                    
+                    if (monster.target.health <= 0) {
+                        destroyCity(monster.target);
+                    }
+                }
+                
+                if (monster.attackCooldown > 0) monster.attackCooldown--;
+                
+                // Attack hero
+                if (distToHero < monster.size + 30) {
+                    if (!game.hero.shieldActive) {
+                        game.hero.health -= monster.damage * 0.1;
+                        screenShake(5);
+                        
+                        if (game.hero.health <= 0) {
+                            gameOver();
+                        }
+                    }
+                }
+            });
+            
+            // Update civilians
+            game.civilians.forEach(civ => {
+                if (civ.fleeing) {
+                    civ.x += civ.vx;
+                    civ.y += civ.vy;
+                } else {
+                    // Wander
+                    civ.x += civ.vx;
+                    civ.y += civ.vy;
+                    
+                    // Keep near city
+                    const city = game.cities.find(c => c.name === civ.city);
+                    if (city) {
+                        const dist = Math.hypot(civ.x - city.realX, civ.y - city.realY);
+                        if (dist > 400) {
+                            const angle = Math.atan2(city.realY - civ.y, city.realX - civ.x);
+                            civ.vx = Math.cos(angle) * 2;
+                            civ.vy = Math.sin(angle) * 2;
+                        }
+                    }
+                    
+                    // Panic if monster near
+                    const nearestMonster = game.monsters.reduce((closest, m) => {
+                        const d = Math.hypot(m.x - civ.x, m.y - civ.y);
+                        return d < closest.dist ? { monster: m, dist: d } : closest;
+                    }, { dist: Infinity });
+                    
+                    if (nearestMonster.dist < 200) {
+                        civ.panic = Math.min(civ.panic + 1, 100);
+                        const fleeAngle = Math.atan2(civ.y - nearestMonster.monster.y, civ.x - nearestMonster.monster.x);
+                        civ.vx = Math.cos(fleeAngle) * (3 + civ.panic / 20);
+                        civ.vy = Math.sin(fleeAngle) * (3 + civ.panic / 20);
+                    } else {
+                        civ.panic = Math.max(civ.panic - 1, 0);
+                    }
+                }
+            });
+            
+            // Update projectiles
+            game.projectiles = game.projectiles.filter(proj => {
+                proj.x += proj.vx;
+                proj.y += proj.vy;
+                proj.life--;
+                
+                // Check collision with monsters
+                game.monsters.forEach(monster => {
+                    const d = Math.hypot(monster.x - proj.x, monster.y - proj.y);
+                    if (d < monster.size && proj.life > 0) {
+                        damageMonster(monster, proj.damage);
+                        proj.life = 0;
+                        
+                        // Pierce through with laser
+                        if (proj.type === 'laser') {
+                            proj.damage *= 0.7;
+                            proj.life = Math.max(proj.life, 10);
+                        }
+                    }
+                });
+                
+                return proj.life > 0;
+            });
+            
+            // Update particles
+            game.particles = game.particles.filter(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                p.vx *= 0.95;
+                p.vy *= 0.95;
+                return p.life > 0;
+            });
+            
+            updateUI();
+        }
+        
+        function destroyCity(city) {
+            city.status = 'destroyed';
+            city.civilians = 0;
+            game.destroyed++;
+            game.score -= 1000;
+            
+            showNotification('CITY DESTROYED!', `${city.name} has fallen!`);
+            screenShake(30);
+            
+            // Massive explosion
+            for (let i = 0; i < 100; i++) {
+                game.particles.push({
+                    x: city.realX,
+                    y: city.realY,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    life: 80,
+                    color: '#FF4444',
+                    size: Math.random() * 12 + 6
+                });
+            }
+        }
+        
+        function updateUI() {
+            document.getElementById('healthFill').style.width = (game.hero.health / game.hero.maxHealth * 100) + '%';
+            document.getElementById('energyFill').style.width = (game.hero.energy / game.hero.maxEnergy * 100) + '%';
+            document.getElementById('heroLevel').textContent = game.hero.level;
+            document.getElementById('heroXP').textContent = Math.floor(game.hero.xp);
+            document.getElementById('monsterCount').textContent = game.monsters.length;
+            document.getElementById('savedCount').textContent = game.saved;
+            document.getElementById('destroyedCount').textContent = game.destroyed;
+            document.getElementById('score').textContent = Math.floor(game.score);
+        }
+        
+        function draw() {
+            // Clear
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            
+            // Apply camera transform
+            const scale = camera.zoom;
+            const offsetX = -game.camera.x * scale + canvas.width / 2;
+            const offsetY = -game.camera.y * scale + canvas.height / 2;
+            
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(scale, scale);
+            
+            // Draw US map outline (simplified)
+            ctx.strokeStyle = '#1a1a2e';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            // Rough US outline
+            const usOutline = [
+                [0.1, 0.15], [0.15, 0.1], [0.4, 0.05], [0.7, 0.05], [0.9, 0.15],
+                [0.95, 0.3], [0.9, 0.5], [0.85, 0.7], [0.8, 0.9], [0.7, 0.95],
+                [0.5, 0.9], [0.3, 0.85], [0.15, 0.75], [0.1, 0.6], [0.05, 0.4],
+                [0.08, 0.25]
+            ];
+            
+            ctx.beginPath();
+            usOutline.forEach((point, i) => {
+                const x = point[0] * game.mapBounds.width;
+                const y = point[1] * game.mapBounds.height;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.stroke();
+            
+            // Draw grid
+            ctx.strokeStyle = '#1a1a1a';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < game.mapBounds.width; x += 200) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, game.mapBounds.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < game.mapBounds.height; y += 200) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(game.mapBounds.width, y);
+                ctx.stroke();
+            }
+            
+            // Draw cities
+            game.cities.forEach(city => {
+                const x = city.realX;
+                const y = city.realY;
+                
+                // City zone
+                ctx.fillStyle = city.status === 'destroyed' ? '#330000' : '#001133';
+                ctx.beginPath();
+                ctx.arc(x, y, 150, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // City building
+                const size = Math.sqrt(city.pop) / 50;
+                ctx.fillStyle = city.status === 'destroyed' ? '#444' : '#0066cc';
+                ctx.fillRect(x - size/2, y - size/2, size, size);
+                
+                // Health bar for city
+                if (city.status !== 'destroyed') {
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(x - 30, y - size/2 - 15, 60, 8);
+                    ctx.fillStyle = city.health > 50 ? '#00ff00' : city.health > 25 ? '#ffff00' : '#ff0000';
+                    ctx.fillRect(x - 30, y - size/2 - 15, 60 * (city.health / 100), 8);
+                }
+                
+                // City name
+                ctx.fillStyle = '#fff';
+                ctx.font = '14px Roboto Condensed';
+                ctx.textAlign = 'center';
+                ctx.fillText(city.name, x, y + size/2 + 20);
+            });
+            
+            // Draw civilians
+            game.civilians.forEach(civ => {
+                ctx.fillStyle = civ.fleeing ? '#00ff00' : civ.panic > 50 ? '#ff8800' : '#00cc66';
+                ctx.beginPath();
+                ctx.arc(civ.x, civ.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Panic indicator
+                if (civ.panic > 30 && !civ.fleeing) {
+                    ctx.strokeStyle = '#ff0000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(civ.x, civ.y, 8, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            });
+            
+            // Draw monsters
+            game.monsters.forEach(monster => {
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.beginPath();
+                ctx.ellipse(monster.x, monster.y + 10, monster.size, monster.size/3, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Body
+                ctx.fillStyle = monster.color;
+                ctx.beginPath();
+                ctx.arc(monster.x, monster.y, monster.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Glow
+                ctx.shadowColor = monster.color;
+                ctx.shadowBlur = 20;
+                ctx.strokeStyle = monster.color;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                
+                // Eyes
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(monster.x - monster.size/3, monster.y - monster.size/4, monster.size/5, 0, Math.PI * 2);
+                ctx.arc(monster.x + monster.size/3, monster.y - monster.size/4, monster.size/5, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Health bar
+                ctx.fillStyle = '#000';
+                ctx.fillRect(monster.x - 30, monster.y - monster.size - 15, 60, 8);
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(monster.x - 30, monster.y - monster.size - 15, 60 * (monster.health / monster.maxHealth), 8);
+            });
+            
+            // Draw projectiles
+            game.projectiles.forEach(proj => {
+                ctx.strokeStyle = proj.color;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(proj.x, proj.y);
+                ctx.lineTo(proj.x - proj.vx * 2, proj.y - proj.vy * 2);
+                ctx.stroke();
+                
+                // Glow
+                ctx.shadowColor = proj.color;
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = proj.color;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+            
+            // Draw hero
+            const h = game.hero;
+            
+            // Shield effect
+            if (h.shieldActive) {
+                ctx.strokeStyle = '#4169E1';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([10, 5]);
+                ctx.beginPath();
+                ctx.arc(h.x, h.y, 50, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                
+                ctx.fillStyle = 'rgba(65, 105, 225, 0.2)';
+                ctx.fill();
+            }
+            
+            // Speed trail
+            if (h.speedBoost) {
+                ctx.fillStyle = 'rgba(0, 255, 0, 0.3)';
+                for (let i = 1; i <= 5; i++) {
+                    ctx.beginPath();
+                    ctx.arc(h.x - (h.x - game.camera.x) * i * 0.1, h.y - (h.y - game.camera.y) * i * 0.1, 30 - i * 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            
+            // Hero body
+            ctx.fillStyle = '#00d4ff';
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, 25, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Hero glow
+            ctx.shadowColor = '#00d4ff';
+            ctx.shadowBlur = 30;
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            
+            // Cape
+            ctx.fillStyle = '#ff0000';
+            ctx.beginPath();
+            ctx.moveTo(h.x - 20, h.y);
+            ctx.lineTo(h.x + 20, h.y);
+            ctx.lineTo(h.x + 15 + Math.sin(Date.now() / 200) * 10, h.y + 40);
+            ctx.lineTo(h.x - 15 + Math.sin(Date.now() / 200) * 10, h.y + 40);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Hero icon
+            ctx.fillStyle = '#fff';
+            ctx.font = '20px Bangers';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('★', h.x, h.y - 5);
+            
+            // Particles
+            game.particles.forEach(p => {
+                ctx.globalAlpha = p.life / 40;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+            
+            ctx.restore();
+            
+            // Draw minimap
+            drawMinimap();
+        }
+        
+        function drawMinimap() {
+            minimapCtx.fillStyle = '#0a0a0a';
+            minimapCtx.fillRect(0, 0, 200, 150);
+            
+            const scaleX = 200 / game.mapBounds.width;
+            const scaleY = 150 / game.mapBounds.height;
+            
+            // Cities
+            game.cities.forEach(city => {
+                minimapCtx.fillStyle = city.status === 'destroyed' ? '#444' : '#0066cc';
+                minimapCtx.fillRect(city.realX * scaleX - 2, city.realY * scaleY - 2, 4, 4);
+            });
+            
+            // Monsters
+            minimapCtx.fillStyle = '#ff0000';
+            game.monsters.forEach(m => {
+                minimapCtx.beginPath();
+                minimapCtx.arc(m.x * scaleX, m.y * scaleY, 3, 0, Math.PI * 2);
+                minimapCtx.fill();
+            });
+            
+            // Hero
+            minimapCtx.fillStyle = '#00d4ff';
+            minimapCtx.beginPath();
+            minimapCtx.arc(game.hero.x * scaleX, game.hero.y * scaleY, 4, 0, Math.PI * 2);
+            minimapCtx.fill();
+            
+            // Viewport rect
+            minimapCtx.strokeStyle = '#fff';
+            minimapCtx.lineWidth = 1;
+            const viewW = canvas.width / camera.zoom * scaleX;
+            const viewH = canvas.height / camera.zoom * scaleY;
+            minimapCtx.strokeRect(
+                (game.camera.x - canvas.width / 2 / camera.zoom) * scaleX,
+                (game.camera.y - canvas.height / 2 / camera.zoom) * scaleY,
+                viewW, viewH
+            );
+        }
+        
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            update();
+            draw();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function gameOver() {
+            gameRunning = false;
+            showNotification('GAME OVER', `Final Score: ${Math.floor(game.score)} | Level: ${game.hero.level}`);
+            setTimeout(() => location.reload(), 5000);
+        }
+        
+        // Input handling
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left - canvas.width / 2) / camera.zoom + game.camera.x;
+            const y = (e.clientY - rect.top - canvas.height / 2) / camera.zoom + game.camera.y;
+            game.camera.targetX = x;
+            game.camera.targetY = y;
+        });
+        
+        canvas.addEventListener('mousedown', (e) => {
+            if (!gameRunning) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left - canvas.width / 2) / camera.zoom + game.camera.x;
+            const y = (e.clientY - rect.top - canvas.height / 2) / camera.zoom + game.camera.y;
+            useAbility(x, y);
+        });
+        
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            camera.zoom *= e.deltaY > 0 ? 0.9 : 1.1;
+            camera.zoom = Math.max(0.5, Math.min(2, camera.zoom));
+        });
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+            
+            switch(e.key) {
+                case '1': selectAbility('laser'); break;
+                case '2': selectAbility('punch'); break;
+                case '3': selectAbility('speed'); break;
+                case '4': selectAbility('shield'); break;
+                case '5': selectAbility('heal'); break;
+                case ' ': 
+                    e.preventDefault();
+                    selectAbility('nuke');
+                    break;
+            }
+        });
+        
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
